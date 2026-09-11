@@ -1,0 +1,63 @@
+[project]
+name = "sprachapp-mcp"
+version = "0.1.0"
+description = "Local Anki vocabulary MCP server with offline lexical enrichment"
+readme = "README.md"
+authors = [
+    { name = "rzissoldt", email = "ruben.zissoldt@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "OpenHowNet==2.0",
+    "opencc-python-reimplemented>=0.1.7,<0.2",
+    "mcp>=2.0.0,<3",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14.0",
+    "httpx>=0.28.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "typer>=0.15.0",
+    "rich>=13.9.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-cov>=6.0.0",
+    "respx>=0.21.0",
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+]
+
+[project.scripts]
+sprachapp = "sprachapp_mcp.cli:app"
+sprachapp-mcp = "sprachapp_mcp.mcp.server:main"
+
+[build-system]
+requires = ["uv_build>=0.12.13,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "integration: tests that require a running AnkiConnect instance",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["sprachapp_mcp"]

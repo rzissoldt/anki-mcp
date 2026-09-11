@@ -1,0 +1,5 @@
+Word	Length	Pinyin	Pinyin.Input	WCount	W.million	log10W	W-CD	W-CD%	log10CD	Dominant.PoS	Dominant.PoS.Freq	All.PoS	All.PoS.Freq	Eng.Tran.
+参加	2	can1/jia1	canjia	300	8.95	2.4771	200	75.5	2.3010	v	270	.v.n.	.270.30.	participate; join
+比赛	2	bi3/sai4	bisai	200	5.97	2.3010	150	60.0	2.1761	n	140	.n.v.	.140.60.	competition; match
+朋友	2	peng2/you5	pengyou	200	5.97	2.3010	160	64.0	2.2041	n	200	.n.	.200.	friend
+坏数据	3			not-a-number	1.0	0	1	1	0	n	1	.n.	.1.	bad

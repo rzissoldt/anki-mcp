@@ -1,0 +1,70 @@
+# Bytecode / packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+wheels/
+downloads/
+*.egg-info/
+*.egg
+MANIFEST
+
+# Virtualenvs
+.venv/
+venv/
+ENV/
+
+# Env and secrets (keep the example)
+.env
+.env.*
+!.env.example
+
+# Test / type / lint caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.tox/
+.nox/
+.hypothesis/
+.dmypy.json
+dmypy.json
+.pytype/
+.pyre/
+
+# Coverage
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.cover
+.cache/
+
+# uv / installers
+uv-cache/
+.python-version.local
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+*.bak
+
+# Local runtime + third-party lexical dumps
+# (Docker build downloads and imports these; keep git lean)
+data/**
+!data/.gitkeep
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# Logs / temp
+*.log
+tmp/
+temp/
+.docker-cache/

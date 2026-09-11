@@ -1,0 +1,23 @@
+services:
+  sprachapp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sprachapp-mcp:local
+    env_file:
+      - .env
+    environment:
+      SPRACHAPP_DATABASE_URL: sqlite:////app/data/app.db
+      SPRACHAPP_DATA_DIR: /app/data
+      SPRACHAPP_SEED_DB: /opt/sprachapp/seed/app.db
+      # Always reach AnkiConnect on the Docker host (do not inherit 127.0.0.1 from .env).
+      ANKI_CONNECT_URL: http://host.docker.internal:8765
+    volumes:
+      - sprachapp-data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    stdin_open: true
+    tty: false
+
+volumes:
+  sprachapp-data:

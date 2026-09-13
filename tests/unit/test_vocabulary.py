@@ -169,7 +169,6 @@ def test_inspect_and_seeded_pos_sampling(
     assert inspection.words[0].known is True
     assert inspection.words[0].meanings
     assert inspection.words[0].pos == ["noun", "verb"]
-    assert inspection.words[0].sememes == ["event"]
     assert inspection.words[1].found is False
 
     request = SampleVocabularyRequest(
@@ -225,7 +224,12 @@ def test_sampling_shortage_and_related_known_words(
     )
     assert [candidate.word for candidate in related.candidates] == ["参加"]
     assert related.candidates[0].pos == ["verb", "noun"]
-    assert related.candidates[0].shared_sememes == ["event"]
+    assert related.candidates[0].model_dump() == {
+        "word": "参加",
+        "pinyin": related.candidates[0].pinyin,
+        "meaning": related.candidates[0].meaning,
+        "pos": ["verb", "noun"],
+    }
 
     unseen_card = session.get(AnkiCard, 21)
     assert unseen_card is not None

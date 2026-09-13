@@ -29,6 +29,7 @@ def test_mcp_registers_expected_tool_schemas() -> None:
         "sample_vocabulary",
         "inspect_vocabulary",
         "find_related_vocabulary",
+        "record_practice_evaluation",
     }
     assert set(by_name["sample_sentence_structure"].input_schema["properties"]) == {
         "max_hsk_level",
@@ -64,7 +65,23 @@ def test_mcp_registers_expected_tool_schemas() -> None:
         by_name["find_related_vocabulary"].input_schema["properties"]["only_seen"]["default"]
         is True
     )
+    assert set(by_name["record_practice_evaluation"].input_schema["properties"]) == {
+        "mode",
+        "source_text",
+        "user_response",
+        "word_scores",
+        "structure_score",
+        "grammar_point_ids",
+    }
+    assert set(by_name["record_practice_evaluation"].input_schema["required"]) == {
+        "mode",
+        "source_text",
+        "user_response",
+        "word_scores",
+    }
     assert "sample_sentence_structure" in (mcp.instructions or "")
+    assert "record_practice_evaluation" in (mcp.instructions or "")
+    assert "structuredContent" not in (mcp.instructions or "")
 
 
 def test_mcp_rejects_invalid_sampling_input() -> None:
@@ -88,12 +105,14 @@ def test_mcp_returns_structured_sentence_structures(
     )
 
     assert result.is_error is False
-    assert result.structured_content is not None
-    assert json.loads(result.content[0].text) == result.structured_content
-    structures = result.structured_content["structures"]
+    assert result.structured_content is None
+    payload = json.loads(result.content[0].text)
+    structures = payload["structures"]
     assert len(structures) == 2
     assert all(item["hsk_level"] <= 4 for item in structures)
-    assert "pattern" in structures[0]
+    assert set(structures[0]) == {"id", "hsk_level", "pattern", "category"}
+    assert "max_hsk_level" not in payload
+    assert "count" not in payload
 
 
 def test_mcp_returns_structured_inspection(
@@ -115,11 +134,10 @@ def test_mcp_returns_structured_inspection(
     result = asyncio.run(mcp.call_tool("inspect_vocabulary", {"words": ["比赛"]}))
 
     assert result.is_error is False
-    assert result.structured_content is not None
+    assert result.structured_content is None
     assert len(result.content) == 1
     assert result.content[0].type == "text"
-    assert json.loads(result.content[0].text) == result.structured_content
-    inspected = result.structured_content["words"][0]
+    inspected = json.loads(result.content[0].text)["words"][0]
     assert inspected["word"] == "比赛"
     assert inspected["found"] is True
     assert inspected["known"] is True
@@ -129,5 +147,56 @@ def test_mcp_returns_structured_inspection(
         "known",
         "meanings",
         "pos",
-        "sememes",
     }
+
+
+def test_mcp_rejects_invalid_practice_evaluation_score() -> None:
+    with pytest.raises(Exception, match="Error executing tool record_practice_evaluation"):
+        asyncio.run(
+            mcp.call_tool(
+                "record_practice_evaluation",
+                {
+                    "mode": "recognition",
+                    "source_text": "比赛",
+                    "user_response": "Wettkampf",
+                    "word_scores": [{"word": "比赛", "score": 3}],
+                },
+            )
+        )
+
+
+def test_mcp_records_practice_evaluation(
+    session: Session,
+    settings: Settings,
+    sample_notes: list[AnkiNoteInfo],
+    sample_cards: list[AnkiCardInfo],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = FakeAnkiProvider(
+        decks=["Chinese"],
+        notes=sample_notes[:1],
+        cards=[card for card in sample_cards if card.note_id == 1],
+    )
+    assert AnkiSyncService(provider, session, settings).sync(mode="full").success
+    session.commit()
+    monkeypatch.setattr(server_module, "_initialized", True)
+
+    result = asyncio.run(
+        mcp.call_tool(
+            "record_practice_evaluation",
+            {
+                "mode": "recognition",
+                "source_text": "比赛",
+                "user_response": "Wettkampf",
+                "word_scores": [{"word": "比赛", "score": 2}],
+                "structure_score": 2,
+            },
+        )
+    )
+
+    assert result.is_error is False
+    assert result.structured_content is None
+    payload = json.loads(result.content[0].text)
+    assert payload["evaluation_id"] > 0
+    assert set(payload) <= {"evaluation_id", "warnings", "unmatched"}
+    assert any("without grammar_point_ids" in warning for warning in payload.get("warnings", []))

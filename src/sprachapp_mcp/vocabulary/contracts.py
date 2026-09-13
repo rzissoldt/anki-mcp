@@ -64,7 +64,6 @@ class VocabularyInspection(BaseModel):
     pinyin: str | None = None
     meanings: list[str] = Field(default_factory=list)
     pos: list[str] = Field(default_factory=list)
-    sememes: list[str] = Field(default_factory=list)
 
 
 class InspectVocabularyResponse(BaseModel):
@@ -95,10 +94,8 @@ class RelatedVocabularyCandidate(BaseModel):
     pinyin: str | None
     meaning: str | None
     pos: list[str]
-    shared_sememes: list[str]
 
 
 class FindRelatedVocabularyResponse(BaseModel):
-    seed_words: list[str]
     candidates: list[RelatedVocabularyCandidate]
     warnings: list[str] = Field(default_factory=list)

@@ -22,12 +22,14 @@ coverage.xml
 # Local data (downloaded/imported during Docker build instead)
 data
 !data/.gitkeep
+.fetch-test
 
 # Tests / docs not needed to run the server image
 tests
 SprachApp_MCP_Planung.md
 *.md
 !README.md
+!docker/SOURCES.md
 
 # Editor / OS
 .DS_Store

@@ -51,20 +51,13 @@ class GrammarService:
             SentenceStructure(
                 id=point.id,
                 hsk_level=point.hsk_level,
-                band_label=point.band_label,
-                detail=point.detail,
                 pattern=point.pattern,
                 category=point.category,
-                subcategory=point.subcategory,
-                content=point.content,
-                kind=point.kind,
             )
             for point in chosen
         ]
         return SampleSentenceStructureResponse(
             structures=structures,
-            max_hsk_level=request.max_hsk_level,
-            count=request.count,
             warnings=warnings,
         )
 

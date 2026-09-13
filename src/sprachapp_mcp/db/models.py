@@ -57,6 +57,9 @@ class Word(Base):
         back_populates="word",
         cascade="all, delete-orphan",
     )
+    practice_word_scores: Mapped[list[PracticeWordScore]] = relationship(
+        back_populates="word",
+    )
 
 
 class AnkiNote(Base):
@@ -391,6 +394,10 @@ class GrammarPoint(Base):
         server_default=func.now(),
     )
 
+    practice_structure_scores: Mapped[list[PracticeStructureScore]] = relationship(
+        back_populates="grammar_point",
+    )
+
 
 class GrammarImportRun(Base):
     """Audit metadata for an HSK grammar catalog import."""
@@ -413,6 +420,92 @@ class GrammarImportRun(Base):
     rows_rejected: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     rows_removed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class PracticeEvaluation(Base):
+    """One translation practice evaluation scored by the language agent."""
+
+    __tablename__ = "practice_evaluations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mode: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    source_text: Mapped[str] = mapped_column(Text, nullable=False)
+    user_response: Mapped[str] = mapped_column(Text, nullable=False)
+    structure_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        index=True,
+    )
+
+    word_scores: Mapped[list[PracticeWordScore]] = relationship(
+        back_populates="evaluation",
+        cascade="all, delete-orphan",
+    )
+    structure_scores: Mapped[list[PracticeStructureScore]] = relationship(
+        back_populates="evaluation",
+        cascade="all, delete-orphan",
+    )
+
+
+class PracticeWordScore(Base):
+    """Per-word understanding score within a practice evaluation."""
+
+    __tablename__ = "practice_word_scores"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    evaluation_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("practice_evaluations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    surface: Mapped[str] = mapped_column(String(255), nullable=False)
+    word_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("words.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    known: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    evaluation: Mapped[PracticeEvaluation] = relationship(back_populates="word_scores")
+    word: Mapped[Word | None] = relationship(back_populates="practice_word_scores")
+
+
+class PracticeStructureScore(Base):
+    """Per-grammar-point score linked to a practice evaluation."""
+
+    __tablename__ = "practice_structure_scores"
+    __table_args__ = (
+        UniqueConstraint(
+            "evaluation_id",
+            "grammar_point_id",
+            name="uq_practice_structure_evaluation_grammar",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    evaluation_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("practice_evaluations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    grammar_point_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("grammar_points.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    evaluation: Mapped[PracticeEvaluation] = relationship(back_populates="structure_scores")
+    grammar_point: Mapped[GrammarPoint] = relationship(
+        back_populates="practice_structure_scores",
+    )
 
 
 class SyncRun(Base):

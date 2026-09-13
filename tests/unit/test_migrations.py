@@ -107,7 +107,7 @@ def test_hsk_grammar_migration_upgrades_and_downgrades(
     engine = create_engine(database_url)
     assert "grammar_points" not in inspect(engine).get_table_names()
 
-    command.upgrade(config, "head")
+    command.upgrade(config, "0004_hsk_grammar")
     tables = set(inspect(engine).get_table_names())
     assert {"grammar_points", "grammar_import_runs"} <= tables
 
@@ -115,5 +115,35 @@ def test_hsk_grammar_migration_upgrades_and_downgrades(
     tables = set(inspect(engine).get_table_names())
     assert "grammar_points" not in tables
     assert "grammar_import_runs" not in tables
+    engine.dispose()
+    clear_settings_cache()
+
+
+def test_practice_evaluation_migration_upgrades_and_downgrades(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    database_url = f"sqlite:///{tmp_path / 'practice-migration.db'}"
+    monkeypatch.setenv("SPRACHAPP_DATABASE_URL", database_url)
+    clear_settings_cache()
+    config = alembic_config(database_url)
+    command.upgrade(config, "0004_hsk_grammar")
+
+    engine = create_engine(database_url)
+    assert "practice_evaluations" not in inspect(engine).get_table_names()
+
+    command.upgrade(config, "head")
+    tables = set(inspect(engine).get_table_names())
+    assert {
+        "practice_evaluations",
+        "practice_word_scores",
+        "practice_structure_scores",
+    } <= tables
+
+    command.downgrade(config, "0004_hsk_grammar")
+    tables = set(inspect(engine).get_table_names())
+    assert "practice_evaluations" not in tables
+    assert "practice_word_scores" not in tables
+    assert "practice_structure_scores" not in tables
     engine.dispose()
     clear_settings_cache()

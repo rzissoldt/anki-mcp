@@ -120,14 +120,6 @@ class VocabularyService:
                         profile.pos_distribution,
                         key=lambda pos: (-profile.pos_distribution[pos], pos),
                     ),
-                    sememes=sorted(
-                        {
-                            node.sememe.name_en
-                            for sense in word.senses
-                            if sense.source == SOURCE
-                            for node in sense.sememe_nodes
-                        }
-                    ),
                 )
             )
         return InspectVocabularyResponse(words=inspections)
@@ -207,7 +199,6 @@ class VocabularyService:
         if not seed_sememes:
             warnings.append("No imported OpenHowNet sememes found for the seed words.")
             return FindRelatedVocabularyResponse(
-                seed_words=request.seed_words,
                 candidates=[],
                 warnings=warnings,
             )
@@ -257,14 +248,6 @@ class VocabularyService:
             )
             score = 0.65 * similarity + 0.20 * learning
             score += 0.15 * profile.frequency_percentile
-            shared_names = sorted(
-                {
-                    node.sememe.name_en
-                    for sense in word.senses
-                    for node in sense.sememe_nodes
-                    if node.sememe_id in shared_ids
-                }
-            )
             ranked_candidates.append(
                 (
                     score,
@@ -277,13 +260,11 @@ class VocabularyService:
                             profile.pos_distribution,
                             key=lambda pos: (-profile.pos_distribution[pos], pos),
                         ),
-                        shared_sememes=shared_names,
                     ),
                 )
             )
         ranked_candidates.sort(key=lambda item: (-item[0], item[1]))
         return FindRelatedVocabularyResponse(
-            seed_words=request.seed_words,
             candidates=[item[2] for item in ranked_candidates[: request.limit]],
             warnings=warnings,
         )

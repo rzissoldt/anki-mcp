@@ -40,6 +40,34 @@ cp .env.example .env
 
 Ensure Anki is running and AnkiConnect listens on `http://127.0.0.1:8765`.
 
+## Docker / Make
+
+Lexical dumps (SUBTLEX-CH, OpenHowNet, HSK grammar) are **not** kept in git.
+`docker compose build` downloads them inside the image and seeds SQLite; the first
+container start copies that seed into a named volume.
+
+```bash
+make build          # long first build: download + import
+make status         # AnkiConnect via host.docker.internal
+make sync           # anki sync into the volume DB
+make mcp            # stdio MCP server for Cursor
+make stats
+make prune          # wipe containers + volume (destructive)
+```
+
+Example Cursor MCP config:
+
+```json
+{
+  "mcpServers": {
+    "sprachapp": {
+      "command": "docker",
+      "args": ["compose", "-f", "/absolute/path/to/anki-mcp/docker-compose.yml", "run", "--rm", "-i", "sprachapp", "sprachapp-mcp"]
+    }
+  }
+}
+```
+
 ## First sync
 
 ```bash

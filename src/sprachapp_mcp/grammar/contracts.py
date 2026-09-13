@@ -17,17 +17,10 @@ class SampleSentenceStructureRequest(BaseModel):
 class SentenceStructure(BaseModel):
     id: int
     hsk_level: int
-    band_label: str
-    detail: str
     pattern: str
     category: str
-    subcategory: str
-    content: str
-    kind: str
 
 
 class SampleSentenceStructureResponse(BaseModel):
     structures: list[SentenceStructure]
-    max_hsk_level: int
-    count: int
     warnings: list[str] = Field(default_factory=list)

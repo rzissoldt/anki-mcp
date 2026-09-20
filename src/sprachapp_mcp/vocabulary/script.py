@@ -19,8 +19,17 @@ def to_simplified(value: str) -> str:
     return _TO_SIMPLIFIED.convert(value)
 
 
+def render_surface(
+    simplified: str,
+    traditional: str | None,
+    script: ChineseScript,
+) -> str:
+    """Render a word surface in the requested Chinese script."""
+    if script == "traditional":
+        return traditional or _TO_TRADITIONAL.convert(simplified)
+    return simplified
+
+
 def render_word(word: Word, script: ChineseScript) -> str:
     """Render a stored word in the requested Chinese script."""
-    if script == "traditional":
-        return word.traditional or _TO_TRADITIONAL.convert(word.simplified)
-    return _TO_SIMPLIFIED.convert(word.simplified)
+    return render_surface(word.simplified, word.traditional, script)

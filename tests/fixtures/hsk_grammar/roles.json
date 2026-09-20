@@ -1,0 +1,65 @@
+[
+  {
+    "hsk_level": 1,
+    "category": "句子的类型",
+    "subcategory": "特殊句型",
+    "detail": "“是”字句1",
+    "content": "表示等同或类属",
+    "role": "core",
+    "family": "shi_you"
+  },
+  {
+    "hsk_level": 1,
+    "category": "句子的类型",
+    "subcategory": "复句",
+    "detail": "并列复句",
+    "content": "……，也……",
+    "role": "core",
+    "family": "compound"
+  },
+  {
+    "hsk_level": 1,
+    "category": "动作的态",
+    "subcategory": "",
+    "detail": "进行态",
+    "content": "（1）……在/正在+动词",
+    "role": "core",
+    "family": "aspect"
+  },
+  {
+    "hsk_level": 1,
+    "category": "短语",
+    "subcategory": "固定短语",
+    "detail": "其他",
+    "content": "看起来",
+    "role": "focus",
+    "family": "fixed_phrase"
+  },
+  {
+    "hsk_level": 4,
+    "category": "句子的类型",
+    "subcategory": "特殊句型",
+    "detail": "“把”字句2",
+    "content": "（2）主语+把+宾语+动词+了",
+    "role": "focus",
+    "family": "ba"
+  },
+  {
+    "hsk_level": 4,
+    "category": "句子的类型",
+    "subcategory": "复句",
+    "detail": "转折复句",
+    "content": "尽管……，但是/可是……",
+    "role": "focus",
+    "family": "compound"
+  },
+  {
+    "hsk_level": 4,
+    "category": "固定格式",
+    "subcategory": "",
+    "detail": "",
+    "content": "在……方面",
+    "role": "focus",
+    "family": "fixed_pattern"
+  }
+]

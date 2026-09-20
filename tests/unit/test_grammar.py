@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session
 
 from sprachapp_mcp.db.models import GrammarPoint
 from sprachapp_mcp.errors import GrammarUnavailableError
-from sprachapp_mcp.grammar.contracts import SampleSentenceStructureRequest
+from sprachapp_mcp.grammar.contracts import (
+    ListStructuresRequest,
+    SampleSentenceStructureRequest,
+)
+from sprachapp_mcp.grammar.hints import GrammarHintsOverlay
 from sprachapp_mcp.grammar.importer import GrammarImporter
 from sprachapp_mcp.grammar.parser import (
     GrammarParser,
@@ -74,4 +78,96 @@ def test_sample_raises_when_empty(session: Session) -> None:
     with pytest.raises(GrammarUnavailableError):
         GrammarService(session).sample(
             SampleSentenceStructureRequest(max_hsk_level=2, count=1)
+        )
+
+
+def test_list_structures_filters_kind_and_level(session: Session) -> None:
+    assert GrammarImporter(session).import_directory(FIXTURES).rows_imported > 0
+    session.commit()
+
+    service = GrammarService(session, hints=GrammarHintsOverlay.empty())
+    all_structures = service.list_structures(ListStructuresRequest())
+    assert all_structures.structures
+    assert all(
+        item.band_label and item.pattern and item.category and item.detail is not None
+        for item in all_structures.structures
+    )
+    assert set(all_structures.structures[0].model_dump()) == {
+        "id",
+        "hsk_level",
+        "band_label",
+        "pattern",
+        "category",
+        "subcategory",
+        "detail",
+        "hint_de",
+        "category_de",
+        "subcategory_de",
+        "role",
+        "family",
+    }
+    # Fixture catalog has no German overlay next to it → hints stay null.
+    assert all(item.hint_de is None for item in all_structures.structures)
+    assert all(item.category_de is None for item in all_structures.structures)
+    assert all(item.hsk_level in {1, 4} for item in all_structures.structures)
+    # Lexical / empty-label rows must not appear.
+    points = list(session.scalars(select(GrammarPoint)).all())
+    structure_ids = {p.id for p in points if p.kind == "structure"}
+    listed_ids = {item.id for item in all_structures.structures}
+    assert listed_ids == structure_ids
+
+    low = service.list_structures(ListStructuresRequest(max_hsk_level=1))
+    assert low.structures
+    assert all(item.hsk_level <= 1 for item in low.structures)
+    assert all(item.band_label == "1" for item in low.structures)
+    levels = [item.hsk_level for item in all_structures.structures]
+    assert levels == sorted(levels)
+
+
+def test_sample_ids_allowlist(session: Session) -> None:
+    assert GrammarImporter(session).import_directory(FIXTURES).rows_imported > 0
+    session.commit()
+
+    structures = list(
+        session.scalars(select(GrammarPoint).where(GrammarPoint.kind == "structure")).all()
+    )
+    assert len(structures) >= 2
+    chosen = structures[0]
+    other_level = next(p for p in structures if p.hsk_level != chosen.hsk_level)
+    lexical = session.scalars(
+        select(GrammarPoint).where(GrammarPoint.kind == "lexical")
+    ).first()
+    assert lexical is not None
+
+    service = GrammarService(session)
+    response = service.sample(
+        SampleSentenceStructureRequest(
+            max_hsk_level=4,
+            count=1,
+            seed=1,
+            ids=[chosen.id, 999_999, lexical.id],
+        )
+    )
+    assert len(response.structures) == 1
+    assert response.structures[0].id == chosen.id
+    assert any("999999" in warning for warning in response.warnings)
+    assert any(str(lexical.id) in warning for warning in response.warnings)
+
+    capped = service.sample(
+        SampleSentenceStructureRequest(
+            max_hsk_level=min(chosen.hsk_level, other_level.hsk_level),
+            count=2,
+            seed=1,
+            ids=[chosen.id, other_level.id],
+        )
+    )
+    assert all(
+        item.hsk_level <= min(chosen.hsk_level, other_level.hsk_level)
+        for item in capped.structures
+    )
+    assert not any("Unknown grammar_point_ids" in warning for warning in capped.warnings)
+
+    with pytest.raises(GrammarUnavailableError):
+        service.sample(
+            SampleSentenceStructureRequest(max_hsk_level=4, count=1, ids=[999_999])
         )

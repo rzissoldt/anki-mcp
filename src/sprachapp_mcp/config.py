@@ -65,10 +65,18 @@ class Settings(BaseSettings):
     )
     log_level: str = Field(default="INFO", alias="SPRACHAPP_LOG_LEVEL")
 
+    api_host: str = Field(default="127.0.0.1", alias="SPRACHAPP_API_HOST")
+    api_port: int = Field(default=8780, alias="SPRACHAPP_API_PORT")
+    api_cors_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"],
+        alias="SPRACHAPP_API_CORS_ORIGINS",
+    )
+
     @field_validator(
         "anki_field_chinese",
         "anki_field_meaning",
         "anki_field_pinyin",
+        "api_cors_origins",
         mode="before",
     )
     @classmethod

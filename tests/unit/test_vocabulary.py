@@ -260,3 +260,75 @@ def test_related_learning_strategies_target_expected_familiarity() -> None:
     assert priority(0.8, "comfort") > priority(0.2, "comfort")
     assert priority(0.5, "balanced") > priority(0.1, "balanced")
     assert priority(0.55, "reinforcement") > priority(0.1, "reinforcement")
+
+
+def test_sampling_cache_reuses_index_and_invalidates_on_sync(
+    session: Session,
+    settings: Settings,
+    sample_notes: list[AnkiNoteInfo],
+    sample_cards: list[AnkiCardInfo],
+) -> None:
+    from datetime import UTC, datetime
+
+    from sprachapp_mcp.db.models import SyncRun
+    from sprachapp_mcp.vocabulary.sampling_cache import clear_cached_index, get_cached_index
+
+    _seed_engine(session, settings, sample_notes, sample_cards)
+    clear_cached_index()
+    service = VocabularyService(session)
+    request = SampleVocabularyRequest(
+        slots=[VocabularySlot(pos="noun", count=1)],
+        seed=7,
+    )
+
+    first = service.sample(request)
+    cached = get_cached_index()
+    assert cached is not None
+    assert len(cached.entries) == 2
+    second = service.sample(request)
+    assert first == second
+    assert get_cached_index() is cached
+
+    session.add(
+        SyncRun(
+            provider="fake",
+            mode="full",
+            started_at=datetime.now(UTC),
+            finished_at=datetime.now(UTC),
+            success=True,
+        )
+    )
+    session.flush()
+    rebuilt = service.get_or_build_sampling_index()
+    assert rebuilt is not cached
+    assert rebuilt.sync_finished_at is not None
+    assert get_cached_index() is rebuilt
+
+
+def test_sampling_works_without_loading_sememe_trees(
+    session: Session,
+    settings: Settings,
+    sample_notes: list[AnkiNoteInfo],
+    sample_cards: list[AnkiCardInfo],
+) -> None:
+    """Regression: sample must not require HowNet sense/sememe graphs."""
+    _seed_engine(session, settings, sample_notes, sample_cards)
+    # Inflate sense payload to make accidental eager loads expensive/obvious.
+    for sense in session.scalars(select(Sense)).all():
+        sense.sememe_tree_json = [{"heavy": "x" * 1000} for _ in range(20)]
+        sense.definition = "x" * 5000
+    session.flush()
+
+    from sprachapp_mcp.vocabulary.sampling_cache import clear_cached_index
+
+    clear_cached_index()
+    sampled = VocabularyService(session).sample(
+        SampleVocabularyRequest(
+            slots=[VocabularySlot(pos="noun", count=1), VocabularySlot(pos="verb", count=1)],
+            seed=3,
+        )
+    )
+    assert {candidate.word for slot in sampled.slots for candidate in slot.candidates} == {
+        "比赛",
+        "参加",
+    }

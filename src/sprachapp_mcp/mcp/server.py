@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from threading import Lock
+from threading import Lock, Thread
 from typing import Any
 
 from mcp.server import MCPServer
@@ -12,7 +12,7 @@ from sprachapp_mcp.config import get_settings
 from sprachapp_mcp.db.schema import create_all, upgrade_head
 from sprachapp_mcp.db.session import init_db, session_scope
 from sprachapp_mcp.errors import SprachAppError
-from sprachapp_mcp.grammar.contracts import SampleSentenceStructureRequest
+from sprachapp_mcp.grammar.contracts import SampleFocusRequest, SampleFrameRequest
 from sprachapp_mcp.grammar.service import GrammarService
 from sprachapp_mcp.practice.contracts import (
     PracticeMode,
@@ -35,11 +35,13 @@ mcp = MCPServer(
     "SprachApp Vocabulary",
     instructions=(
         "Per user request that needs a practice sentence: call "
-        "sample_sentence_structure at most once (user max HSK, default count=3), "
-        "then sample_vocabulary at most once with the POS slots you need. "
-        "Grammar points are often atomic—compose a coherent plan from the "
-        "returned rules, then derive POS slots yourself. After that, write the "
-        "sentence immediately. Do not resample with different seeds/strategies "
+        "sample_sentence_frame at most once (user max HSK, default count=2) for "
+        "everyday scaffolding, then optionally sample_focus_structure at most "
+        "once (default count=1) when the sentence should carry one pedagogical "
+        "focus structure. Then sample_vocabulary at most once with the POS slots "
+        "you need. Grammar points are often atomic—compose a coherent plan from "
+        "the returned rules, then derive POS slots yourself. After that, write "
+        "the sentence immediately. Do not resample with different seeds/strategies "
         "because the draws feel awkward; use 1–3 returned words and everyday "
         "function words if needed. find_related_vocabulary only when semantic "
         "expansion is useful (at most once). inspect_vocabulary only as a "
@@ -57,6 +59,16 @@ _initialized = False
 _initialization_lock = Lock()
 
 
+def _warm_sampling_cache() -> None:
+    """Build the sampling index in the background so sample_vocabulary is warm."""
+    try:
+        with session_scope() as session:
+            VocabularyService(session).get_or_build_sampling_index()
+    except Exception:
+        # Warmup failures are non-fatal; the next sample() rebuilds on demand.
+        return
+
+
 def _ensure_initialized() -> None:
     global _initialized
     if _initialized:
@@ -71,6 +83,7 @@ def _ensure_initialized() -> None:
         except Exception:
             create_all(init_db(settings))
         _initialized = True
+        Thread(target=_warm_sampling_cache, name="sampling-cache-warmup", daemon=True).start()
 
 
 def _error_payload(exc: Exception) -> dict[str, object]:
@@ -94,23 +107,46 @@ def _tool_result(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 @mcp.tool(structured_output=False)
-def sample_sentence_structure(
+def sample_sentence_frame(
     max_hsk_level: int,
-    count: int = 3,
+    count: int = 2,
     seed: int | None = None,
-    categories: list[str] | None = None,
+    ids: list[int] | None = None,
 ) -> dict[str, Any]:
-    """Sample HSK syllabus grammar rules at or below max_hsk_level for sentence planning."""
+    """Sample core sentence-frame grammar rules (是/了/吗/SVO …) for planning."""
     try:
-        request = SampleSentenceStructureRequest(
+        request = SampleFrameRequest(
             max_hsk_level=max_hsk_level,
             count=count,
             seed=seed,
-            categories=categories,
+            ids=ids,
         )
         _ensure_initialized()
         with session_scope() as session:
-            response = GrammarService(session).sample(request)
+            response = GrammarService(session).sample_frame(request)
+        return _tool_result(response.model_dump(exclude_none=True))
+    except (SprachAppError, SQLAlchemyError) as exc:
+        return _error_payload(exc)
+
+
+@mcp.tool(structured_output=False)
+def sample_focus_structure(
+    max_hsk_level: int,
+    count: int = 1,
+    seed: int | None = None,
+    ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Sample one focus grammar structure (把/被/比/复句 …), family-stratified."""
+    try:
+        request = SampleFocusRequest(
+            max_hsk_level=max_hsk_level,
+            count=count,
+            seed=seed,
+            ids=ids,
+        )
+        _ensure_initialized()
+        with session_scope() as session:
+            response = GrammarService(session).sample_focus(request)
         return _tool_result(response.model_dump(exclude_none=True))
     except (SprachAppError, SQLAlchemyError) as exc:
         return _error_payload(exc)

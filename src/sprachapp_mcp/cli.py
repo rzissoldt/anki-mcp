@@ -345,6 +345,80 @@ def hsk_grammar_import(
         raise typer.Exit(code=1) from exc
 
 
+@hsk_grammar_app.command("classify-roles")
+def hsk_grammar_classify_roles(
+    source: Annotated[
+        Path | None,
+        typer.Argument(help="Directory with HSK *.json grammar files"),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Write path (default: <dir>/roles.json)"),
+    ] = None,
+    heuristic: Annotated[
+        bool,
+        typer.Option(
+            "--heuristic",
+            help="Skip LLM; use deterministic bootstrap classifier",
+        ),
+    ] = False,
+    batch_size: Annotated[
+        int,
+        typer.Option("--batch-size", help="Structures per LLM request"),
+    ] = 40,
+) -> None:
+    """Classify structures into role+family and write roles.json overlay."""
+    from collections import Counter
+
+    from sprachapp_mcp.grammar.classify_roles import (
+        chat_env_from_environ,
+        classify_structures_heuristic,
+        classify_structures_llm,
+        load_structure_rows,
+        write_roles_overlay,
+    )
+
+    _bootstrap()
+    settings = get_settings()
+    selected = (source or settings.hsk_grammar_dir).expanduser().resolve()
+    out_path = (output or (selected / "roles.json")).expanduser().resolve()
+    rows = load_structure_rows(selected)
+    if not rows:
+        err_console.print("[red]No kind=structure rows found[/red]")
+        raise typer.Exit(code=1)
+
+    try:
+        if heuristic:
+            entries = classify_structures_heuristic(rows)
+            mode = "heuristic"
+        else:
+            api_url, model, api_key = chat_env_from_environ()
+            console.print(
+                f"Classifying {len(rows)} structures via LLM "
+                f"(model={model}, batch={batch_size})…"
+            )
+            entries = classify_structures_llm(
+                rows,
+                api_url=api_url,
+                model=model,
+                api_key=api_key,
+                batch_size=batch_size,
+            )
+            mode = "llm"
+    except Exception as exc:
+        err_console.print(f"[red]classify-roles failed[/red]: {exc}")
+        raise typer.Exit(code=1) from exc
+
+    write_roles_overlay(out_path, entries)
+    role_counts = Counter(item["role"] for item in entries)
+    family_counts = Counter(item["family"] for item in entries)
+    console.print(
+        f"[green]Wrote {len(entries)} roles[/green] ({mode}) → {out_path}"
+    )
+    console.print(f"  roles: {dict(role_counts)}")
+    console.print(f"  families: {dict(sorted(family_counts.items()))}")
+
+
 @subtlex_app.command("import")
 def subtlex_import(
     source: Annotated[

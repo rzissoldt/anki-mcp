@@ -19,5 +19,27 @@ services:
     stdin_open: true
     tty: false
 
+  sprachapp-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sprachapp-mcp:local
+    env_file:
+      - .env
+    environment:
+      SPRACHAPP_DATABASE_URL: sqlite:////app/data/app.db
+      SPRACHAPP_DATA_DIR: /app/data
+      SPRACHAPP_SEED_DB: /opt/sprachapp/seed/app.db
+      SPRACHAPP_API_HOST: 0.0.0.0
+      SPRACHAPP_API_PORT: "8780"
+      ANKI_CONNECT_URL: http://host.docker.internal:8765
+    volumes:
+      - sprachapp-data:/app/data
+    ports:
+      - "8780:8780"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["sprachapp-api"]
+
 volumes:
   sprachapp-data:

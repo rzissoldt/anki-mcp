@@ -4,7 +4,7 @@ SERVICE ?= sprachapp
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env build rebuild up mcp shell sync status decks stats db-upgrade logs clean prune
+.PHONY: help env build rebuild up mcp api api-docker shell sync status decks stats db-upgrade logs clean prune
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*##"; printf "SprachApp MCP — make targets\n\n"} \
@@ -23,6 +23,12 @@ up: mcp ## Alias for mcp (stdio server)
 
 mcp: env ## Run MCP stdio server (use with Cursor docker MCP config)
 	$(COMPOSE) run --rm -i $(SERVICE) sprachapp-mcp
+
+api: env ## Run local stats HTTP API on :8780
+	uv run sprachapp-api
+
+api-docker: env ## Run stats HTTP API via Docker Compose on :8780
+	$(COMPOSE) up sprachapp-api
 
 shell: env ## Interactive shell inside a one-off container
 	$(COMPOSE) run --rm -it $(SERVICE) /bin/sh

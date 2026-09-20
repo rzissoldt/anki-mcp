@@ -43,6 +43,8 @@ def create_db_engine(database_url: str | None = None) -> Engine:
         def _set_sqlite_pragma(dbapi_connection: object, _connection_record: object) -> None:
             cursor = dbapi_connection.cursor()  # type: ignore[attr-defined]
             cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA cache_size=-64000")
             cursor.close()
 
     return engine
@@ -97,3 +99,6 @@ def reset_db_state() -> None:
         _engine.dispose()
     _engine = None
     _SessionLocal = None
+    from sprachapp_mcp.vocabulary.sampling_cache import clear_cached_index
+
+    clear_cached_index()

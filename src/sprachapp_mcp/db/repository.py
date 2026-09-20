@@ -327,8 +327,26 @@ class AnkiRepository:
         return self.session.scalars(stmt).first()
 
     def stats(self) -> dict[str, int]:
-        notes = list(self.session.scalars(select(AnkiNote)).all())
-        cards = list(self.session.scalars(select(AnkiCard)).all())
+        notes_total = int(self.session.scalar(select(func.count(AnkiNote.note_id))) or 0)
+        notes_active = int(
+            self.session.scalar(
+                select(func.count(AnkiNote.note_id)).where(AnkiNote.is_active.is_(True))
+            )
+            or 0
+        )
+        cards_total = int(self.session.scalar(select(func.count(AnkiCard.card_id))) or 0)
+        cards_active = int(
+            self.session.scalar(
+                select(func.count(AnkiCard.card_id)).where(AnkiCard.is_active.is_(True))
+            )
+            or 0
+        )
+        mapping_errors = int(
+            self.session.scalar(
+                select(func.count(AnkiNote.note_id)).where(AnkiNote.mapping_error.is_not(None))
+            )
+            or 0
+        )
         word_links = int(self.session.scalar(select(func.count(AnkiWordLink.id))) or 0)
         unique_words = int(
             self.session.scalar(select(func.count(func.distinct(AnkiWordLink.word_id)))) or 0
@@ -342,14 +360,14 @@ class AnkiRepository:
             or 0
         )
         return {
-            "notes_active": sum(1 for note in notes if note.is_active),
-            "notes_total": len(notes),
-            "cards_active": sum(1 for card in cards if card.is_active),
-            "cards_total": len(cards),
+            "notes_active": notes_active,
+            "notes_total": notes_total,
+            "cards_active": cards_active,
+            "cards_total": cards_total,
             "word_links": word_links,
             "unique_words": unique_words,
             "subtlex_entries": subtlex_entries,
             "grammar_points": grammar_points,
             "grammar_structures": grammar_structures,
-            "mapping_errors": sum(1 for note in notes if note.mapping_error),
+            "mapping_errors": mapping_errors,
         }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import String, case, cast, func, select
+from sqlalchemy import String, case, cast, func, literal, select
 from sqlalchemy.orm import Session, selectinload
 
 from sprachapp_mcp.anki.mapping import normalize_chinese
@@ -247,12 +247,13 @@ class PracticeService:
 
     def vocabulary_stats(self, request: VocabularyStatsRequest) -> VocabularyStatsResponse:
         # Keep lexicon matches and unmatched surfaces as separate buckets.
+        # SQLite has no concat() function; || works on SQLite and PostgreSQL.
         group_expr = case(
             (
                 PracticeWordScore.word_id.is_not(None),
-                func.concat("id:", cast(PracticeWordScore.word_id, String)),
+                literal("id:").op("||")(cast(PracticeWordScore.word_id, String)),
             ),
-            else_=func.concat("surface:", PracticeWordScore.surface),
+            else_=literal("surface:").op("||")(PracticeWordScore.surface),
         )
 
         evaluation_count = func.count(PracticeWordScore.id)
